@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { ServiceRecord, VehicleType } from '@/types/service';
+import { supabase } from '@/lib/supabase';
 
 interface BookingFormProps {
   onAddBooking: (record: ServiceRecord) => void;
@@ -16,13 +17,16 @@ export default function BookingForm({ onAddBooking, isLoggedIn, onRequireAuth }:
   const [serviceCategory, setServiceCategory] = useState('Ganti Oli & Tune Up');
   const [scheduledDate, setScheduledDate] = useState('');
   const [notes, setNotes] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isLoggedIn) {
       onRequireAuth();
       return;
     }
+
+    setIsSubmitting(true);
 
     const newBooking: ServiceRecord = {
       id: 'BK-' + Math.floor(100000 + Math.random() * 900000),
@@ -37,10 +41,34 @@ export default function BookingForm({ onAddBooking, isLoggedIn, onRequireAuth }:
       costEstimate: vehicleType === 'Mobil' ? 450000 : 150000,
     };
 
+    const { error } = await supabase.from('bookings').insert([
+      {
+        id: newBooking.id,
+        type: newBooking.type,
+        vehicle_type: newBooking.vehicleType,
+        vehicle_plate: newBooking.vehiclePlate,
+        vehicle_model: newBooking.vehicleModel,
+        service_category: newBooking.serviceCategory,
+        scheduled_date: newBooking.scheduledDate,
+        notes: newBooking.notes,
+        status: newBooking.status,
+        cost_estimate: newBooking.costEstimate,
+      },
+    ]);
+
+    setIsSubmitting(false);
+
+    if (error) {
+      console.error('Supabase insert error:', error);
+      alert('Gagal menyimpan ke database: ' + error.message);
+      return;
+    }
+
     onAddBooking(newBooking);
     setVehiclePlate('');
     setVehicleModel('');
     setNotes('');
+    alert('Booking berhasil disimpan ke Supabase!');
   };
 
   return (
@@ -140,9 +168,10 @@ export default function BookingForm({ onAddBooking, isLoggedIn, onRequireAuth }:
         <div className="md:col-span-2 pt-2">
           <button
             type="submit"
-            className="w-full rounded-xl bg-blue-600 py-3 text-sm font-bold text-white hover:bg-blue-700 transition shadow"
+            disabled={isSubmitting}
+            className="w-full rounded-xl bg-blue-600 py-3 text-sm font-bold text-white hover:bg-blue-700 transition shadow disabled:opacity-60"
           >
-            Konfirmasi Booking Service
+            {isSubmitting ? 'Menyimpan...' : 'Konfirmasi Booking Service'}
           </button>
         </div>
       </form>
