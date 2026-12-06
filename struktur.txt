@@ -1,0 +1,18 @@
+auto-care-hub/
+├── src/
+│   ├── app/
+│   │   ├── globals.css
+│   │   ├── layout.tsx
+│   │   └── page.tsx
+│   ├── components/
+│   │   ├── AuthModal.tsx
+│   │   ├── BookingForm.tsx
+│   │   ├── EmergencyPanel.tsx
+│   │   ├── PartsCatalog.tsx
+│   │   └── ServiceHistoryLog.tsx
+│   ├── data/
+│   │   └── mockData.ts
+│   └── types/
+│       └── service.ts
+├── package.json
+└── tailwind.config.ts
