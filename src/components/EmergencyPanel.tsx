@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { ServiceRecord, VehicleType } from '@/types/service';
+import { supabase } from '@/lib/supabase';
 
 interface EmergencyPanelProps {
   onAddEmergency: (record: ServiceRecord) => void;
@@ -15,6 +16,7 @@ export default function EmergencyPanel({ onAddEmergency, isLoggedIn, onRequireAu
   const [issue, setIssue] = useState('Mogok / Mesin Tidak Menyala');
   const [location, setLocation] = useState('');
   const [gpsLoading, setGpsLoading] = useState(false);
+  const [isDispatching, setIsDispatching] = useState(false);
 
   const detectLocation = () => {
     setGpsLoading(true);
@@ -35,12 +37,14 @@ export default function EmergencyPanel({ onAddEmergency, isLoggedIn, onRequireAu
     }
   };
 
-  const handleDispatch = (e: React.FormEvent) => {
+  const handleDispatch = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isLoggedIn) {
       onRequireAuth();
       return;
     }
+
+    setIsDispatching(true);
 
     const emergencyRecord: ServiceRecord = {
       id: 'SOS-' + Math.floor(100000 + Math.random() * 900000),
@@ -55,9 +59,33 @@ export default function EmergencyPanel({ onAddEmergency, isLoggedIn, onRequireAu
       costEstimate: vehicleType === 'Mobil' ? 350000 : 120000,
     };
 
+    const { error } = await supabase.from('bookings').insert([
+      {
+        id: emergencyRecord.id,
+        type: emergencyRecord.type,
+        vehicle_type: emergencyRecord.vehicleType,
+        vehicle_plate: emergencyRecord.vehiclePlate,
+        vehicle_model: emergencyRecord.vehicleModel,
+        service_category: emergencyRecord.serviceCategory,
+        scheduled_date: emergencyRecord.scheduledDate,
+        location: emergencyRecord.location,
+        status: emergencyRecord.status,
+        cost_estimate: emergencyRecord.costEstimate,
+      },
+    ]);
+
+    setIsDispatching(false);
+
+    if (error) {
+      console.error('Supabase emergency insert error:', error);
+      alert('Gagal mengirim panggilan darurat: ' + error.message);
+      return;
+    }
+
     onAddEmergency(emergencyRecord);
     setVehiclePlate('');
     setLocation('');
+    alert('Panggilan darurat terkirim & tercatat di database!');
   };
 
   return (
@@ -139,9 +167,10 @@ export default function EmergencyPanel({ onAddEmergency, isLoggedIn, onRequireAu
         <div className="md:col-span-2">
           <button
             type="submit"
-            className="w-full rounded-xl bg-amber-400 py-3 text-sm font-extrabold text-slate-950 hover:bg-amber-300 transition shadow-md"
+            disabled={isDispatching}
+            className="w-full rounded-xl bg-amber-400 py-3 text-sm font-extrabold text-slate-950 hover:bg-amber-300 transition shadow-md disabled:opacity-60"
           >
-            🚨 Panggil Teknisi Darurat Sekarang
+            {isDispatching ? 'Mengirim Sinyal Darurat...' : '🚨 Panggil Teknisi Darurat Sekarang'}
           </button>
         </div>
       </form>
