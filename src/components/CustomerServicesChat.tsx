@@ -95,7 +95,8 @@ export default function CustomerServiceChat() {
                 <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-indigo-800" />
               </div>
               <div>
-                <h3 className="text-sm font-bold leading-tight">Muhammad Raihan Hamid</h3>
+              <h3 className="text-sm font-bold leading-tight">Muhammad Raihan Hamid</h3>
+              <h3 className="text-sm font-bold leading-tight">241011700012</h3>
                 <p className="text-[11px] text-blue-100">Customer Service • Octopart Services</p>
               </div>
             </div>
