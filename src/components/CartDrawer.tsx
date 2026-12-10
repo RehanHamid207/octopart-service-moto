@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { supabase } from '@/lib/supabase';
 
 export interface CartItem {
@@ -24,6 +24,8 @@ export default function CartDrawer({
   items,
   onChangeItems,
 }: CartDrawerProps) {
+  const [isCheckingOut, setIsCheckingOut] = useState(false);
+
   if (!isOpen) return null;
 
   const totalHarga = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
@@ -62,9 +64,18 @@ export default function CartDrawer({
   };
 
   const handleCheckout = async () => {
-    if (items.length === 0) return;
+    if (items.length === 0 || isCheckingOut) return;
 
-    const { error } = await supabase.from('cart_items').delete().neq('id', '');
+    setIsCheckingOut(true);
+    const idsToDelete = items.map((item) => item.id);
+
+    const { error } = await supabase
+      .from('cart_items')
+      .delete()
+      .in('id', idsToDelete);
+
+    setIsCheckingOut(false);
+
     if (error) {
       alert('Gagal memproses pesanan: ' + error.message);
       return;
@@ -149,11 +160,11 @@ export default function CartDrawer({
           </div>
           <button
             type="button"
-            disabled={items.length === 0}
+            disabled={items.length === 0 || isCheckingOut}
             onClick={handleCheckout}
             className="w-full rounded-xl bg-blue-600 py-3 text-sm font-bold text-white hover:bg-blue-700 transition disabled:opacity-50"
           >
-            Checkout Sekarang
+            {isCheckingOut ? 'Memproses...' : 'Checkout Sekarang'}
           </button>
         </div>
       </div>
