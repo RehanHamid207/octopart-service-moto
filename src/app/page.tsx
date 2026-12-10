@@ -3,10 +3,12 @@
 import React, { useEffect, useState } from 'react';
 import AuthModal from '@/components/AuthModal';
 import BookingForm from '@/components/BookingForm';
+import CartDrawer, { CartItem } from '@/components/CartDrawer';
 import EmergencyPanel from '@/components/EmergencyPanel';
 import PartsCatalog from '@/components/PartsCatalog';
 import ServiceHistoryLog from '@/components/ServiceHistoryLog';
 import { INITIAL_SERVICE_LOGS } from '@/data/mockData';
+import { supabase } from '@/lib/supabase';
 import { ServiceRecord, SparepartItem, User } from '@/types/service';
 
 export default function HomePage() {
@@ -14,7 +16,8 @@ export default function HomePage() {
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'booking' | 'emergency' | 'parts' | 'logs'>('booking');
   const [serviceRecords, setServiceRecords] = useState<ServiceRecord[]>(INITIAL_SERVICE_LOGS);
-  const [cart, setCart] = useState<SparepartItem[]>([]);
+  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [isCartOpen, setIsCartOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
@@ -23,6 +26,27 @@ export default function HomePage() {
 
     const savedLogs = localStorage.getItem('autocare_logs');
     if (savedLogs) setServiceRecords(JSON.parse(savedLogs));
+
+    const fetchCartFromSupabase = async () => {
+      const { data, error } = await supabase
+        .from('cart_items')
+        .select('*')
+        .order('created_at', { ascending: true });
+
+      if (!error && data) {
+        setCartItems(
+          data.map((row) => ({
+            id: row.id,
+            productName: row.product_name,
+            category: row.category,
+            price: row.price,
+            quantity: row.quantity,
+          }))
+        );
+      }
+    };
+
+    fetchCartFromSupabase();
   }, []);
 
   const showToast = (msg: string) => {
@@ -69,18 +93,68 @@ export default function HomePage() {
     showToast('Service selesai! Tercatat di Log Terakhir Service.');
   };
 
-  const handleAddToCart = (item: SparepartItem) => {
-    setCart((prev) => [...prev, item]);
+  const handleAddToCart = async (item: SparepartItem) => {
+    const existing = cartItems.find((c) => c.productName === item.name);
+
+    if (existing) {
+      const nextQty = existing.quantity + 1;
+      setCartItems((prev) =>
+        prev.map((c) => (c.id === existing.id ? { ...c, quantity: nextQty } : c))
+      );
+
+      const { error } = await supabase
+        .from('cart_items')
+        .update({ quantity: nextQty })
+        .eq('id', existing.id);
+
+      if (error) {
+        showToast('Gagal memperbarui keranjang: ' + error.message);
+        return;
+      }
+
+      showToast(`Jumlah "${item.name}" diperbarui (${nextQty}x).`);
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from('cart_items')
+      .insert([
+        {
+          product_name: item.name,
+          category: item.category || 'Oli & Sparepart',
+          price: item.price,
+          quantity: 1,
+        },
+      ])
+      .select()
+      .single();
+
+    if (error || !data) {
+      showToast('Gagal menyimpan ke keranjang: ' + (error?.message ?? 'Unknown error'));
+      return;
+    }
+
+    setCartItems((prev) => [
+      ...prev,
+      {
+        id: data.id,
+        productName: data.product_name,
+        category: data.category,
+        price: data.price,
+        quantity: data.quantity,
+      },
+    ]);
     showToast(`"${item.name}" ditambahkan ke keranjang.`);
   };
 
+  const totalCartCount = cartItems.reduce((acc, item) => acc + item.quantity, 0);
   const latestCompleted = serviceRecords.find((r) => r.status === 'Selesai');
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      {/* Toast Notification */}
+      {/* Toast Notification (digeser ke kiri bawah agar tidak bertumpuk dengan pop-up CS) */}
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-xl">
+        <div className="fixed bottom-5 left-5 z-50 rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-xl">
           {toast}
         </div>
       )}
@@ -88,23 +162,27 @@ export default function HomePage() {
       {/* Navbar */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
         <div className="mx-auto max-w-6xl px-4 py-3.5 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2.5">
-  <img
-    src="/logo.jfif"
-    alt="Logo Octopart Services"
-    className="h-11 w-11 rounded-full object-cover border border-slate-200 shadow-sm"
-  />
-  <div>
-    
+          <div className="flex items-center gap-2.5">
+            <img
+              src="/logo.jfif"
+              alt="Logo Octopart Services"
+              className="h-11 w-11 rounded-full object-cover border border-slate-200 shadow-sm"
+            />
+            <div>
               <h1 className="text-lg font-extrabold tracking-tight text-slate-900">Octopart Services</h1>
               <p className="text-[11px] text-slate-500">Booking • Darurat 24 Jam • Sparepart & Self-Service</p>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="hidden sm:flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700">
-              🛒 Keranjang: <span className="text-blue-600 font-bold">{cart.length} item</span>
-            </div>
+            <button
+              type="button"
+              onClick={() => setIsCartOpen(true)}
+              className="flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition cursor-pointer"
+            >
+              🛒 <span className="hidden sm:inline">Keranjang:</span>{' '}
+              <span className="text-blue-600 font-bold">{totalCartCount} item</span>
+            </button>
 
             {user ? (
               <div className="flex items-center gap-2">
@@ -244,6 +322,14 @@ export default function HomePage() {
           />
         )}
       </main>
+
+      {/* Drawer Keranjang Belanja */}
+      <CartDrawer
+        isOpen={isCartOpen}
+        onClose={() => setIsCartOpen(false)}
+        items={cartItems}
+        onChangeItems={setCartItems}
+      />
 
       {/* Modal Login & Register */}
       <AuthModal
