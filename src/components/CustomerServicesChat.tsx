@@ -176,7 +176,7 @@ export default function CustomerServiceChat() {
           <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" />
         </span>
         <span className="text-xs font-bold">
-          {isOpen ? 'Tutup Chat' : 'Chat CS • M. Raihan Hamid'}
+          {isOpen ? 'Tutup Chat' : '241011700012 • M. Raihan Hamid'}
         </span>
       </button>
     </div>
